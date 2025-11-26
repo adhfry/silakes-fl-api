@@ -1,0 +1,322 @@
+================================================================================
+📊 DIAGRAM ALUR DEPLOYMENT - PORT 5050
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          FASE 1: LOCAL → GITHUB                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Komputer Windows]
+    │
+    │ 1. Buat repository di GitHub
+    │    → https://github.com/new
+    │    → Nama: silakes-fl-api
+    │
+    │ 2. Init Git Local
+    ├─→ git init
+    ├─→ git config user.name "..."
+    └─→ git config user.email "..."
+    │
+    │ 3. Edit git-push-pertama.bat
+    │    → Set GITHUB_USERNAME
+    │    → Set REPO_NAME
+    │
+    │ 4. Run script
+    └─→ git-push-pertama.bat
+        │
+        ├─→ git add .
+        ├─→ git commit -m "Initial commit"
+        ├─→ git remote add origin ...
+        ├─→ git branch -M main
+        └─→ git push -u origin main
+            │
+            ▼
+    [GitHub Repository]
+    ✓ Code ter-upload
+    ✓ Ready untuk di-pull ke VPS
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          FASE 2: GITHUB → VPS                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[VPS Server]
+    │
+    │ 1. Koneksi SSH
+    ├─→ ssh root@IP_VPS
+    │
+    │ 2. Install Prerequisites
+    ├─→ curl -fsSL https://get.docker.com | sh
+    ├─→ sudo apt install -y docker-compose git
+    │
+    │ 3. Clone Repository
+    ├─→ cd /var/www
+    └─→ git clone https://github.com/USER/silakes-fl-api.git
+        │
+        ├─→ cd silakes-fl-api
+        │
+        │ 4. Setup Environment
+        ├─→ cp .env.example .env
+        ├─→ nano .env (edit konfigurasi)
+        │   └─→ SILAKES_SECRET_KEY=...
+        │       FLASK_ENV=production
+        │       MAX_CONTENT_LENGTH=52428800
+        │       UPLOAD_FOLDER=uploads
+        │
+        │ 5. Prepare Folders
+        ├─→ mkdir -p uploads
+        │
+        │ 6. Build & Deploy
+        └─→ docker-compose up -d
+            │
+            ├─→ Docker build image
+            ├─→ Docker create container
+            └─→ Docker start container
+                │
+                ▼
+        [Container Running]
+        ✓ App berjalan di port 5050
+        ✓ Gunicorn dengan 4 workers
+        ✓ Auto-restart on failure
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        FASE 3: KONFIGURASI AKSES                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Firewall Configuration]
+    │
+    ├─→ sudo ufw allow 5050/tcp
+    └─→ sudo ufw reload
+        │
+        ▼
+[Port 5050 Terbuka]
+    │
+    ▼
+[Testing]
+    │
+    ├─→ curl http://localhost:5050/health (dari dalam VPS)
+    └─→ curl http://IP_VPS:5050/health (dari luar VPS)
+        │
+        ▼
+    [Response]
+    {"status":"healthy","service":"SiLAKES File Utility API","version":"1.1"}
+    ✓ API siap digunakan!
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                  FASE 4: INTEGRASI (OPSIONAL - NGINX)                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Nginx Reverse Proxy]
+    │
+    │ 1. Install Nginx
+    ├─→ sudo apt install nginx -y
+    │
+    │ 2. Configure
+    ├─→ sudo nano /etc/nginx/sites-available/silakes-fl-api
+    │   (copy dari nginx.conf)
+    │
+    │ 3. Enable & Restart
+    ├─→ sudo ln -s /etc/nginx/sites-available/silakes-fl-api /etc/nginx/sites-enabled/
+    ├─→ sudo nginx -t
+    └─→ sudo systemctl restart nginx
+        │
+        ▼
+[SSL/HTTPS - Let's Encrypt]
+    │
+    └─→ sudo certbot --nginx -d api.yourdomain.com
+        │
+        ▼
+[Akses via Domain]
+    https://api.yourdomain.com/health
+    ✓ Secure & Production Ready!
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   WORKFLOW UPDATE (MASA DEPAN)                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Developer Makes Changes]
+    │
+    │ 1. Edit code di local
+    │
+    │ 2. Commit & Push
+    ├─→ git add .
+    ├─→ git commit -m "Update: ..."
+    └─→ git push origin main
+        │
+        ▼
+[GitHub Repository Updated]
+    │
+    ▼
+[VPS Admin]
+    │
+    ├─→ ssh root@IP_VPS
+    ├─→ cd /var/www/silakes-fl-api
+    │
+    │ Option A: Manual
+    ├─→ git pull origin main
+    ├─→ docker-compose down
+    ├─→ docker-compose build
+    └─→ docker-compose up -d
+    │
+    │ Option B: Automated Script
+    └─→ ./deploy.sh
+        │
+        ▼
+[Application Updated & Running]
+    ✓ Latest code deployed
+    ✓ Zero downtime (dengan strategi yang tepat)
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        ARSITEKTUR AKHIR                                     │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Internet]
+    │
+    ▼
+[Domain: api.yourdomain.com] (OPSIONAL)
+    │
+    ▼
+[Nginx Reverse Proxy - Port 80/443] (OPSIONAL)
+    │ - SSL Termination
+    │ - Rate Limiting
+    │ - CORS Headers
+    │
+    ▼
+[Docker Container: silakes_fl_container]
+    │
+    ├─ [Gunicorn WSGI Server]
+    │   └─ Workers: 4
+    │       │
+    │       ▼
+    │   [Flask Application - Port 5050]
+    │       │
+    │       ├─ /health → Health Check
+    │       ├─ /api/v1/pdf/compress → PDF Compression
+    │       ├─ /api/v1/pdf/merge → PDF Merge
+    │       └─ /api/v1/image/compress → Image Compression
+    │
+    ├─ [Ghostscript]
+    │   └─ PDF Processing Engine
+    │
+    ├─ [PyMuPDF/Pillow]
+    │   └─ Image Processing
+    │
+    └─ [Volume Mount]
+        └─ ./uploads:/app/uploads
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      FLOW REQUEST API                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Client Application]
+    │
+    │ Request:
+    │ POST http://IP_VPS:5050/api/v1/pdf/compress
+    │ Header: X-API-Key: your_secret_key
+    │ Body: file=test.pdf, target_size_kb=500
+    │
+    ▼
+[Flask Middleware]
+    │
+    ├─ Check API Key
+    │   └─ Valid? Continue : Return 401
+    │
+    ▼
+[Compress Endpoint]
+    │
+    ├─ Save uploaded file to /app/uploads
+    ├─ Call PDFCompressor.compress()
+    │   │
+    │   ├─ Level 1: Ghostscript /ebook
+    │   ├─ Level 2: Ghostscript /screen
+    │   ├─ Level 3: Aggressive Downsample
+    │   └─ Level 4: Force Grayscale
+    │
+    ├─ Check result size
+    └─ Return compressed file
+        │
+        ▼
+[Client Receives]
+    ✓ Compressed PDF file
+    ✓ Response time: 2-10 seconds (depends on file size)
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    MONITORING & MAINTENANCE                                 │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+[Daily Operations]
+    │
+    ├─ Check Logs
+    │  └─→ docker-compose logs -f
+    │
+    ├─ Monitor Resources
+    │  └─→ docker stats silakes_fl_container
+    │
+    ├─ Health Check
+    │  └─→ curl http://localhost:5050/health
+    │
+    └─ Cleanup Uploads (Weekly)
+       └─→ find /app/uploads -type f -mtime +7 -delete
+
+
+[Backup Strategy]
+    │
+    ├─ Backup .env file (Weekly)
+    ├─ Backup uploads folder (Daily - if needed)
+    └─ Backup database (if any)
+
+
+[Security Audit]
+    │
+    ├─ Update Docker images (Monthly)
+    ├─ Update Python dependencies (Monthly)
+    ├─ Review access logs (Weekly)
+    └─ Rotate API keys (Quarterly)
+
+
+================================================================================
+RINGKASAN ENDPOINT & PORT
+================================================================================
+
+PORT YANG DIGUNAKAN:
+- Container Internal: 5050
+- Host Expose: 5050
+- Nginx (optional): 80 (HTTP) / 443 (HTTPS)
+
+ENDPOINT:
+- Health: GET /health (no auth)
+- Compress PDF: POST /api/v1/pdf/compress (with auth)
+- Merge PDF: POST /api/v1/pdf/merge (with auth)
+- Compress Image: POST /api/v1/image/compress (with auth)
+
+AUTHENTICATION:
+- Header: X-API-Key
+- Value: SILAKES_SECRET_KEY dari .env
+
+================================================================================
+ESTIMASI WAKTU
+================================================================================
+
+Setup Awal:
+- Push ke GitHub: 5-10 menit
+- Setup VPS: 15-20 menit
+- Deploy pertama: 10-15 menit
+- Testing: 5-10 menit
+TOTAL: ~45-55 menit
+
+Update Selanjutnya:
+- Push changes: 1-2 menit
+- Pull & restart di VPS: 2-3 menit
+TOTAL: ~3-5 menit per update
+
+================================================================================
+
+Good Luck! 🚀
+
+================================================================================
